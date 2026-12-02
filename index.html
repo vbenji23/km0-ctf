@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KM-0 — CTF Volta GT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE : atelier de diagnostic automobile, technique et tendu
+   IDEA : le combiné d'instruments + la valise de diag branchée sur la prise OBD
+   PICTURE : un tableau de bord vivant (compteur, portes, sécurité ECU) qui réagit à tes attaques
+   COLOUR and TYPE : graphite, bleu électrique, orange témoin ; Rajdhani + Inter + JetBrains Mono
+   LAYOUT : tableau de bord en bandeau, onglets d'outils, défis en grille */
+:root{color-scheme:dark;--bg:#0e1116;--panel:#161b23;--line:#262e3a;--ink:#e6ebf2;--mute:#8b97a8;--blue:#2f7bff;--orange:#ff8a1f;--ok:#2fd27a;--bad:#ff4d5e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rajdhani,sans-serif;line-height:1.05;margin:0 0 .4em;text-wrap:balance}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:30px}h3{font-size:21px}
+a{color:var(--blue)}
+.band{padding:clamp(22px,3vw,44px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:radial-gradient(ellipse at 70% 0%,#1b2a48 0%,var(--bg) 70%);border-bottom:1px solid var(--line)}
+.lead{color:var(--mute);max-width:68ch}
+.cluster{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:22px}
+.gauge{background:linear-gradient(180deg,#151c28,#0c1018);border:1px solid var(--line);border-radius:18px;padding:16px 18px;box-shadow:inset 0 1px 0 #ffffff10,0 10px 30px #0006}
+.gauge small{color:var(--mute);font-size:13px;display:block}
+.gauge b{font:700 clamp(26px,3.4vw,38px)/1.1 Rajdhani,sans-serif;white-space:nowrap;transition:color .3s}
+.gauge .unit{font-size:15px;color:var(--mute);margin-left:4px}
+.on{color:var(--ok)}.warn{color:var(--orange)}.badc{color:var(--bad)}
+.bar{height:8px;background:#222a36;border-radius:8px;margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--ok));width:0;transition:width .6s}
+nav{position:sticky;top:0;z-index:5;background:#0e1116ee;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;overflow-x:auto;padding:8px max(5vw,16px)}
+nav button{flex:none}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.act{background:var(--blue);border-color:var(--blue)}
+button.pri{background:var(--orange);border-color:var(--orange);color:#1a0d00}
+input,select,textarea{font:16px 'JetBrains Mono',monospace;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:#0a0d12;color:var(--ink);width:100%}
+.tab{display:none}.tab.show{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card.done{border-color:var(--ok)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;font-size:13px;color:var(--mute);margin-bottom:8px}
+.tag{border:1px solid var(--line);border-radius:999px;padding:2px 10px;white-space:nowrap}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.row input{flex:1 1 200px;width:auto}
+.msg{font-size:14px;min-height:1.4em;margin-top:6px}
+details{margin-top:8px;color:var(--mute);font-size:14px}summary{cursor:pointer}
+.term{background:#05070a;border:1px solid var(--line);border-radius:14px;font:14px/1.5 'JetBrains Mono',monospace;color:#c9f5d9;height:440px;overflow:auto;padding:14px;white-space:pre-wrap;word-break:break-word}
+.term .e{color:var(--bad)}.term .f{color:var(--orange);font-weight:600}.term .c{color:#7fb2ff}
+.prompt{display:flex;align-items:center;gap:8px;margin-top:8px;font-family:'JetBrains Mono',monospace;color:var(--ok)}
+pre{overflow-x:auto;background:#05070a;border:1px solid var(--line);border-radius:12px;padding:14px;font:13px/1.5 'JetBrains Mono',monospace;margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:800px){.two{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font:13px 'JetBrains Mono',monospace}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:right;white-space:nowrap}th:last-child,td:last-child{text-align:left;white-space:normal}
+.scroll{overflow-x:auto}
+.sig{display:flex;gap:1px;height:34px;align-items:flex-end;margin:8px 0}.sig i{flex:1;background:var(--blue);border-radius:1px}
+.note{font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<!-- TODO (dev Volta) : retirer avant la mise en production !! flag de recette = KM0{v0us_4v3z_l3s_y3ux} -->
+<header class="band"><div class="wrap">
+  <h1>KM-0 : pirate la Volta GT</h1>
+  <p class="lead">Volta Motors (constructeur fictif) t'engage pour auditer sa nouvelle berline électrique connectée avant la commercialisation. Tu es branché sur la prise OBD, une antenne radio à la main. Bus CAN, diagnostic, clé sans contact, écran multimédia, API cloud : <strong>10 flags</strong> au format <code>KM0{...}</code>.</p>
+  <div class="cluster">
+    <div class="gauge"><small>Compteur kilométrique</small><b id="gOdo">123 456</b><span class="unit">km</span></div>
+    <div class="gauge"><small>Portes</small><b id="gDoor" class="badc">Verrouillées</b></div>
+    <div class="gauge"><small>Accès sécurité ECU</small><b id="gSec" class="badc">Refusé</b></div>
+    <div class="gauge"><small>Score</small><b id="gScore">0</b><span class="unit">/ 1550</span><div class="bar"><i id="gBar"></i></div></div>
+  </div>
+</div></header>
+
+<nav><div class="wrap" id="nav"></div></nav>
+
+<main class="band"><div class="wrap">
+
+<section class="tab" id="t-defis">
+  <h2>Les défis</h2>
+  <p class="lead">Chaque défi se résout avec les outils des autres onglets. Ce CTF tourne entièrement dans ton navigateur : lire le JavaScript de la page, c'est tricher (et c'est moins drôle).</p>
+  <div class="grid" id="cards"></div>
+  <div class="row"><button id="reset">Remettre la progression à zéro</button></div>
+</section>
+
+<section class="tab" id="t-can">
+  <h2>Terminal CAN</h2>
+  <p class="lead">Ta valise de diagnostic sous Linux, reliée au bus <code>can0</code>. Tape <code>help</code> pour commencer.</p>
+  <div class="term" id="term"></div>
+  <form class="prompt" id="tf"><span>atelier@valise:~$</span><input id="tin" autocomplete="off" spellcheck="false" aria-label="Commande"></form>
+</section>
+
+<section class="tab" id="t-fw">
+  <h2>Firmware du BCM</h2>
+  <p class="lead">Dump de la mémoire flash du calculateur d'habitacle (BCM), récupéré par l'interface de debug. Offset, octets en hexadécimal, puis leur traduction ASCII.</p>
+  <pre id="hex"></pre>
+</section>
+
+<section class="tab" id="t-rf">
+  <h2>Radio 433,92 MHz</h2>
+  <p class="lead">Hier soir, tu as laissé ton SDR et un brouilleur dans le parking. Voici les trames OOK de la télécommande du propriétaire, démodulées en bits. Format : préambule (8 bits) · bouton (8 bits) · compteur tournant (16 bits).</p>
+  <div class="two">
+    <div class="card" id="caps"></div>
+    <div class="card">
+      <h3>Rejouer une trame</h3>
+      <p class="note">Le véhicule n'accepte un compteur que s'il est plus grand que le dernier qu'il a reçu. Dernier compteur reçu par la voiture : <b>0x0412</b>.</p>
+      <div class="row"><input id="rfin" placeholder="trame en hexa, ex. A5010000"><button class="pri" id="rfgo">Émettre</button></div>
+      <div class="msg" id="rfmsg"></div>
+    </div>
+  </div>
+</section>
+
+<section class="tab" id="t-info">
+  <h2>Écran multimédia</h2>
+  <p class="lead">Le lecteur de médias de l'écran central ouvre les fichiers de la clé USB branchée (<code>/media/usb/</code>). Le paramètre <code>file</code> est contrôlable depuis l'URL interne.</p>
+  <div class="card">
+    <div class="row"><span style="align-self:center;font-family:JetBrains Mono,monospace;color:var(--mute)">http://192.168.7.1/media?file=</span><input id="mfile" value="musique/playlist.m3u"><button class="pri" id="mgo">Ouvrir</button></div>
+    <div class="msg note" id="mdbg"></div>
+    <pre id="mout" style="margin-top:10px;min-height:140px"></pre>
+  </div>
+</section>
+
+<section class="tab" id="t-api">
+  <h2>API télématique</h2>
+  <p class="lead">Le cloud Volta reçoit la position GPS de chaque voiture. L'appli client interroge <code>https://api.volta-motors.test/api/v1/</code>. Ta voiture d'essai porte l'identifiant 1042.</p>
+  <div class="card">
+    <div class="row"><select id="amet" style="flex:0 0 110px;width:auto"><option>GET</option><option>POST</option></select><input id="apath" value="/api/v1/me"></div>
+    <div class="row"><span style="align-self:center;font-family:JetBrains Mono,monospace;color:var(--mute)">Authorization: Bearer</span><input id="atok" placeholder="jeton"></div>
+    <div class="row"><button class="pri" id="ago">Envoyer</button></div>
+    <pre id="aout" style="margin-top:10px;min-height:140px"></pre>
+  </div>
+</section>
+
+<section class="tab" id="t-edr">
+  <h2>Boîte noire (EDR)</h2>
+  <p class="lead">Une Volta GT de démonstration a percuté une glissière. Le conducteur jure qu'il n'a pas freiné. Voici les 5 dernières secondes enregistrées par la boîte noire. Le calculateur de freinage légitime émet sur l'ID <code>0x1F5</code>.</p>
+  <div class="scroll"><table id="edr"></table></div>
+</section>
+
+</div></main>
+
+<script>
+{
+const K='VOLTA';
+const R=s=>{const b=atob(s);let o='';for(let i=0;i<b.length;i++)o+=String.fromCharCode(b.charCodeAt(i)^K.charCodeAt(i%5));return o};
+const O={c2:'HQJ8LyNmPBM3dTgQfzoeNSN4ZTMr',c3:'HQJ8LzFmPThlciR8E2Q0IHw+IHIr',c4:'HQJ8LypnI3w5ciI9eDNyCTV/JnEr',c5:'HQJ8LzJlfCgLOWY9Ez9yLxAqYHA0I38p',c6:'HQJ8LzIiPX06JiUQKGAvJRAgZx4wfj45NmI9fyk=',c7:'HQJ8LzNmIyA+dTsQPmcxOns1KQ==',c8:'HQJ8LzUkezpnMyV8fwslZRAgYB47fChldSInfyU0ZTI=',c9:'HQJ8L3Ayfz4LMSR/OGQ1Lz9/Cy1mLHg4cCV8MQ=='};
+const H={c1:'c5764438a8ea8220906e7aba86af036c55f8f951305a128d64d51c4e9e60b074',c2:'8d077951f1e51196b59bc3ccd1994602b079b496235ca6c3645029fcb888288c',c3:'dc8e03992384b8a45a176c66e2fb72b08e0e8a93b2c295383f87ab4a66c2fbb9',c4:'0a2efee0d63efa802f7a6261716327a64b3c451cf55d5b67872f1a90bceac25c',c5:'e6776147e4960f7fd9d873240a54b4c4f829988e33913bf354085cba1aaa4f6d',c6:'3923cf2f79f99ad018ba67f4b24ecbf19eeb51a179e639fa0dd26da1bab0dc0c',c7:'8cfde93680c23c038c21b6c040f5ca0aa53a473fd2ab6be7c007cc1ea1f71dbd',c8:'4852993685e1ab9b900f8c4b5788a4a558456bb293fd77e103971c4ab366956c',c9:'8ea7b542a9e5c3efe8bb422e89d51453567d0cf2f47a8bcfab574c400c5cd629',c10:'22886312a9fe158d856f3a86a58d0caed5d5151dee0457fec4bf96f36d3dbb79'};
+
+const C=[
+ {id:'c1',n:'Inspection avant livraison',cat:'Recon',d:'Facile',p:50,txt:'Avant d\'attaquer la voiture, regarde la page elle-même. Les développeurs de Volta ont laissé traîner quelque chose.',h:'Les commentaires HTML ne s\'affichent pas… mais ils sont dans le code. Ctrl+U ou l\'inspecteur (F12), tout en haut du body.'},
+ {id:'c2',n:'Écoute le bus',cat:'CAN',d:'Facile',p:100,txt:'Un calculateur diffuse en boucle un message bizarre sur le bus CAN. Capture le trafic et reconstitue-le.',h:'candump can0, puis regarde l\'ID 0x7A1. Le 1er octet est un numéro d\'ordre, les 7 suivants sont de l\'ASCII en hexa.'},
+ {id:'c3',n:'Portière ouverte',cat:'CAN',d:'Facile',p:100,txt:'Ouvre les portes sans la clé, uniquement en injectant une trame sur le bus.',h:'Un fichier de capture traîne dans le dossier de la valise (ls, cat). Rejoue la bonne trame avec cansend.'},
+ {id:'c4',n:'Kilomètre zéro',cat:'CAN',d:'Moyen',p:150,txt:'Démontre au constructeur que le compteur kilométrique est falsifiable : fais-le afficher exactement 0 km.',h:'Trouve l\'ID qui transporte le kilométrage (123456 en décimal, ça donne quoi en hexa sur 3 octets ?).'},
+ {id:'c5',n:'Strings dans le firmware',cat:'Reverse',d:'Facile',p:150,txt:'Le dump du BCM contient des chaînes oubliées par les développeurs. L\'une d\'elles cache un flag.',h:'Cherche « dbg_b64 » dans la colonne ASCII, puis décode du Base64.'},
+ {id:'c6',n:'Seed & Key',cat:'Diagnostic UDS',d:'Difficile',p:250,txt:'Lis l\'identifiant constructeur F199 du calculateur. Il est protégé par un accès sécurité (service UDS 0x27).',h:'Session étendue (10 03), demande une seed (27 01), calcule la clé avec l\'algo trouvé dans le firmware, envoie-la (27 02 XX XX), puis 22 F1 99.'},
+ {id:'c7',n:'RollJam',cat:'Radio',d:'Moyen',p:200,txt:'La télécommande utilise un code tournant. Pourtant, une des trames capturées hier peut encore ouvrir la voiture.',h:'Quelle trame la voiture n\'a jamais reçue à cause du brouillage ? Convertis ses bits en hexa.'},
+ {id:'c8',n:'Médiathèque trop curieuse',cat:'Web',d:'Moyen',p:200,txt:'Le lecteur multimédia lit des fichiers hors de la clé USB. Trouve le secret rangé dans la configuration Volta.',h:'Le filtre supprime « ../ » une seule fois. Que reste-t-il si tu écris « ....// » ? Vise /etc/volta/.'},
+ {id:'c9',n:'Où est le prototype ?',cat:'API',d:'Moyen',p:200,txt:'Avec un vrai jeton, localise le tout premier véhicule enregistré par Volta : le prototype du PDG.',h:'Le jeton est dans un fichier de config de l\'écran multimédia. Les identifiants sont séquentiels : essaie des numéros plus petits que 1042.'},
+ {id:'c10',n:'Freinage fantôme',cat:'Forensic',d:'Moyen',p:150,txt:'Analyse la boîte noire. Le flag est KM0{ID_VITESSE} : l\'ID CAN qui a injecté le faux freinage (en hexa, sans 0x) et la vitesse en km/h au moment de l\'injection.',h:'Compare les ID sources des commandes de freinage avec l\'ID légitime 0x1F5.'}
+];
+
+let S={solved:{},odo:123456,doors:1,sa:false};
+try{const x=JSON.parse(localStorage.getItem('km0_ctf')||'null');if(x)S=Object.assign(S,x)}catch(e){}
+const save=()=>{try{localStorage.setItem('km0_ctf',JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hex=(n,l)=>n.toString(16).toUpperCase().padStart(l,'0');
+const sha=async s=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+
+/* ---- tableau de bord ---- */
+function dash(){
+  $('gOdo').textContent=S.odo.toLocaleString('fr-FR');$('gOdo').className=S.odo===0?'warn':'';
+  $('gDoor').textContent=S.doors===2?'Ouvertes':'Verrouillées';$('gDoor').className=S.doors===2?'on':'badc';
+  $('gSec').textContent=S.sa?'Accordé':'Refusé';$('gSec').className=S.sa?'on':'badc';
+  const sc=C.filter(c=>S.solved[c.id]).reduce((a,c)=>a+c.p,0);
+  $('gScore').textContent=sc;$('gBar').style.width=(sc/1550*100)+'%';
+}
+
+/* ---- navigation ---- */
+const T=[['defis','Défis'],['can','Terminal CAN'],['fw','Firmware'],['rf','Radio'],['info','Écran multimédia'],['api','API télématique'],['edr','Boîte noire']];
+$('nav').innerHTML=T.map(([k,l])=>`<button data-t="${k}">${l}</button>`).join('');
+function show(k){if(!T.some(t=>t[0]===k))k='defis';document.querySelectorAll('.tab').forEach(s=>s.classList.toggle('show',s.id==='t-'+k));document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('act',b.dataset.t===k));if(k==='can')$('tin').focus({preventScroll:true})}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){location.hash=b.dataset.t;show(b.dataset.t)}});
+addEventListener('hashchange',()=>show(location.hash.slice(1)));
+
+/* ---- cartes ---- */
+function cards(){
+  $('cards').innerHTML=C.map((c,i)=>`<article class="card${S.solved[c.id]?' done':''}" data-id="${c.id}">
+   <div class="meta"><span class="tag">#${i+1}</span><span class="tag">${c.cat}</span><span class="tag">${c.d}</span><span class="tag">${c.p} pts</span></div>
+   <h3>${c.n}</h3><p>${c.txt}</p>
+   ${S.solved[c.id]?'<div class="msg on">Flag validé ✓</div>':`<form class="row"><input placeholder="KM0{...}" aria-label="Flag"><button class="pri">Valider</button></form><div class="msg"></div>`}
+   <details><summary>Indice</summary>${c.h}</details></article>`).join('');
+}
+$('cards').addEventListener('submit',async e=>{
+  e.preventDefault();const card=e.target.closest('.card'),id=card.dataset.id,v=card.querySelector('input').value.trim(),m=card.querySelector('.msg');
+  if(await sha(v)===H[id]){S.solved[id]=1;save();cards();dash()}else{m.textContent='Mauvais flag, continue de creuser.';m.className='msg badc'}
+});
+$('reset').addEventListener('click',()=>{S={solved:{},odo:123456,doors:1,sa:false};save();cards();dash()});
+
+/* ---- terminal CAN ---- */
+const term=$('term');
+const out=(t,c)=>{const d=document.createElement('div');if(c)d.className=c;d.textContent=t;term.appendChild(d);term.scrollTop=term.scrollHeight};
+const f2=R(O.c2);
+const FILES={
+ 'notes.txt':`Notes d'atelier — Volta GT, véhicule d'essai #1042
+- Bus principal : can0 (500 kbit/s). Trames au format ID#DONNEES (hexa).
+- Compteur actuel : 123456 km.
+- Diagnostic UDS : requêtes vers 0x7E0, réponses sur 0x7E8 (commande « uds »).
+- Les DID constructeur (F1xx) demandent l'accès sécurité niveau 1.
+- L'algo seed/key serait codé en dur dans le BCM -> voir le dump firmware.`,
+ 'capture_parking.log':`# capture du bus pendant que le propriétaire utilise sa clé
+(1701.002113) can0 0C9#0000000000000000
+(1701.104551) can0 2F0#01
+(1702.551870) can0 1A0#3F2211
+(1703.869004) can0 2F0#AA55020000FF
+(1703.871220) can0 5D2#01
+(1703.990117) can0 2F0#02
+(1745.120998) can0 2F0#AA55010000FE
+(1745.123004) can0 5D2#01
+(1745.240551) can0 2F0#01`
+};
+let ts=1800,seed=null,sess=1;
+function frames(n){
+  const r=[];let k=0;
+  while(r.length<n){
+    const ch=f2.slice((k%3)*7,(k%3)*7+7);
+    const set=[['0C9',[0x00,0x00,0x0B,0xB8,0,0,0,0]],['3B4',[S.odo>>16&255,S.odo>>8&255,S.odo&255]],['2F0',[S.doors]],['1A0',[Math.random()*256|0,0x22,0x11]],['7A1',[k%3,...[...ch].map(c=>c.charCodeAt(0))]],['5D2',[0]]];
+    for(const [id,d] of set){if(r.length>=n)break;ts+=Math.random()*.04;r.push(`(${ts.toFixed(6)})  can0  ${id}   [${d.length}]  ${d.map(b=>hex(b,2)).join(' ')}`)}
+    k++;
+  }
+  return r;
+}
+function flagOut(id,t){out(t,'');out('  >> '+R(O[id]),'f')}
+function uds(b){
+  const tx='→ 7E0  '+b.map(x=>hex(x,2)).join(' ');out(tx,'c');
+  const rep=a=>out('← 7E8  '+a.map(x=>hex(x,2)).join(' '));
+  const nrc=(s,c,t)=>{rep([0x7F,s,c]);out('   NRC 0x'+hex(c,2)+' : '+t,'e')};
+  const [s,a,...rest]=b;
+  if(s===0x10){if(a===1||a===3){sess=a;if(a===1){S.sa=false;seed=null;save();dash()}rep([0x50,a,0,0x32,1,0xF4]);out('   session '+(a===3?'étendue':'par défaut')+' active')}else nrc(0x10,0x12,'sous-fonction non supportée');return}
+  if(s===0x3E){rep([0x7E,0]);return}
+  if(s===0x27){
+    if(sess!==3)return nrc(0x27,0x7F,'service non supporté dans cette session');
+    if(a===1){seed=Math.random()*65535|0;rep([0x67,1,seed>>8,seed&255]);out('   seed = 0x'+hex(seed,4));return}
+    if(a===2){if(seed===null)return nrc(0x27,0x24,'séquence incorrecte (demande d\'abord une seed)');
+      const key=(rest[0]<<8)|rest[1];
+      if(rest.length===2&&key===(seed^0x4B4D)){S.sa=true;save();dash();rep([0x67,2]);out('   accès sécurité accordé ✓','');}
+      else{seed=null;nrc(0x27,0x35,'clé invalide (nouvelle seed requise)')}return}
+    return nrc(0x27,0x12,'sous-fonction non supportée');
+  }
+  if(s===0x22){
+    const did=(a<<8)|rest[0];
+    if(did===0xF190){const v='VLTGT2026PR001042';rep([0x62,0xF1,0x90,...[...v].map(c=>c.charCodeAt(0))]);out('   VIN = '+v);return}
+    if(did===0xF199){if(!S.sa)return nrc(0x22,0x33,'accès sécurité refusé');const f=R(O.c5);rep([0x62,0xF1,0x99,...[...f].map(c=>c.charCodeAt(0))]);out('   >> '+f,'f');return}
+    return nrc(0x22,0x31,'DID hors plage');
+  }
+  nrc(s||0,0x11,'service non supporté');
+}
+function run(cmd){
+  out('atelier@valise:~$ '+cmd,'c');
+  const p=cmd.trim().split(/\s+/);const c=p[0];
+  if(!c)return;
+  if(c==='help'){out(`Commandes disponibles :
+  ls                       liste les fichiers
+  cat <fichier>            affiche un fichier
+  ip link                  état des interfaces
+  candump can0 [-n N]      capture N trames (défaut 24)
+  cansend can0 ID#DATA     injecte une trame (ex. cansend can0 123#DEADBEEF)
+  uds <octets hexa>        requête de diagnostic UDS vers 0x7E0 (ex. uds 10 03)
+  clear                    efface l'écran`);return}
+  if(c==='clear'){term.innerHTML='';return}
+  if(c==='ls'){out(Object.keys(FILES).join('    '));return}
+  if(c==='cat'){const f=FILES[p[1]];f?out(f):out('cat: '+(p[1]||'')+': fichier introuvable','e');return}
+  if(c==='ip'){out('3: can0: <NOARP,UP,LOWER_UP> mtu 16 qdisc pfifo_fast state UP\n    link/can  bitrate 500000');return}
+  if(c==='candump'){if(p[1]!=='can0')return out('usage : candump can0 [-n N]','e');const n=Math.min(Math.max(parseInt(p[3]||'24')||24,1),200);frames(n).forEach(l=>out(l));return}
+  if(c==='cansend'){
+    const m=/^([0-9A-Fa-f]{3})#([0-9A-Fa-f]{0,16})$/.exec(p[2]||'');
+    if(p[1]!=='can0'||!m||m[2].length%2)return out('usage : cansend can0 ID#DATA  (ID sur 3 chiffres hexa, données paires, 8 octets max)','e');
+    const id=m[1].toUpperCase(),d=m[2].toUpperCase();
+    if(id==='2F0'){
+      if(d==='AA55020000FF'){S.doors=2;save();dash();flagOut('c3','*clac* les quatre portières se déverrouillent.');return}
+      if(d==='AA55010000FE'){S.doors=1;save();dash();out('*clac* portières verrouillées.');return}
+      if(d.startsWith('AA55'))return out('trame ignorée par le BCM : checksum invalide','e');
+      return out('trame émise (aucune réaction : ce n\'est qu\'un état diffusé)');
+    }
+    if(id==='3B4'){
+      if(d.length!==6)return out('trame émise, ignorée par le combiné : longueur inattendue','e');
+      S.odo=parseInt(d,16);save();dash();
+      if(S.odo===0)flagOut('c4','Le combiné affiche désormais 0 km. Fraude démontrée.');else out('Le combiné affiche maintenant '+S.odo.toLocaleString('fr-FR')+' km.');
+      return;
+    }
+    if(id==='7E0')return out('pour le diagnostic, utilise la commande « uds »','e');
+    return out('trame émise sur can0 (aucune réaction observée)');
+  }
+  if(c==='uds'){const b=p.slice(1).map(x=>parseInt(x,16));if(!b.length||b.some(x=>isNaN(x)||x>255))return out('usage : uds 10 03   (octets en hexa séparés par des espaces)','e');uds(b);return}
+  out(c+' : commande introuvable (tape help)','e');
+}
+const hist=[];let hi=0;
+$('tf').addEventListener('submit',e=>{e.preventDefault();const v=$('tin').value;hist.push(v);hi=hist.length;$('tin').value='';run(v)});
+$('tin').addEventListener('keydown',e=>{if(e.key==='ArrowUp'&&hi>0){hi--;$('tin').value=hist[hi];e.preventDefault()}if(e.key==='ArrowDown'){hi=Math.min(hi+1,hist.length);$('tin').value=hist[hi]||'';e.preventDefault()}});
+out('Valise de diagnostic Volta — interface can0 prête. Tape « help ».');
+
+/* ---- firmware ---- */
+(function(){
+  let x=0x1337;const rnd=()=>(x=(x*1103515245+12345)&0x7fffffff)>>16&255;
+  const mem=Array.from({length:768},()=>{const v=rnd();return v>=32&&v<127&&rnd()%3?v%32:v});
+  const put=(o,s)=>[...s].forEach((c,i)=>mem[o+i]=c.charCodeAt(0));
+  put(0x020,'VOLTA-GT BCM fw v2.3.1 build 2026-09');put(0x0A0,'door_ctrl:2F0 odo:3B4 diag:7E0/7E8');
+  put(0x130,'SA_LVL1_ALGO: key = seed XOR "KM"');put(0x1B0,'DID F199 = proto_secret (SA lvl1)');
+  put(0x220,'dbg_b64:'+btoa(R(O.c6)));put(0x2A0,'(c) Volta Motors - ne pas diffuser');
+  let s='';for(let o=0;o<mem.length;o+=16){const r=mem.slice(o,o+16);s+=hex(o,8)+'  '+r.map(b=>hex(b,2)).join(' ')+'  |'+r.map(b=>b>=32&&b<127?String.fromCharCode(b):'.').join('')+'|\n'}
+  $('hex').textContent=s;
+})();
+
+/* ---- radio ---- */
+const CAPS=[['22:41:07','A5010411','Voyants de la voiture : clignotent (portes ouvertes).'],['22:58:30','A5010412','Voyants de la voiture : clignotent (portes verrouillées).'],['07:12:54','A5010413','Brouilleur actif à ce moment-là. Voyants : aucune réaction. Le propriétaire a fini par ouvrir avec la clé mécanique.']];
+$('caps').innerHTML='<h3>Captures</h3>'+CAPS.map(([t,h,n],i)=>{const bits=parseInt(h,16).toString(2).padStart(32,'0');return`<div style="margin-bottom:14px"><b>#${i+1} · ${t}</b><div class="sig">${[...bits].map(b=>`<i style="height:${b==='1'?100:18}%"></i>`).join('')}</div><code style="font-size:13px">${bits.replace(/(.{8})/g,'$1 ')}</code><div class="note">${n}</div></div>`}).join('');
+$('rfgo').addEventListener('click',()=>{
+  const v=$('rfin').value.trim().toUpperCase().replace(/^0X/,''),m=$('rfmsg');
+  if(!/^[0-9A-F]{8}$/.test(v)){m.textContent='Trame attendue : 8 caractères hexa (32 bits).';m.className='msg badc';return}
+  if(!v.startsWith('A501')){m.textContent='Rejetée : préambule ou bouton inconnu.';m.className='msg badc';return}
+  const cnt=parseInt(v.slice(4),16);
+  if(cnt<=0x0412){m.textContent='Rejetée : compteur 0x'+hex(cnt,4)+' déjà utilisé (anti-rejeu).';m.className='msg badc';return}
+  if(cnt===0x0413){S.doors=2;save();dash();m.textContent='Bip bip ! Portes déverrouillées. '+R(O.c7);m.className='msg warn';return}
+  m.textContent='Rejetée : code tournant non généré par la vraie clé (tu ne peux pas inventer un compteur).';m.className='msg badc';
+});
+
+/* ---- écran multimédia ---- */
+const FS={'/media/usb/musique/playlist.m3u':'#EXTM3U\n#EXTINF:214,Daft Punk - Fictif Mix\n01_route.mp3\n#EXTINF:187,Autoroute de nuit\n02_nuit.mp3','/media/usb/musique/lisezmoi.txt':'Clé USB de démonstration Volta.\nLe lecteur charge les fichiers depuis /media/usb/.','/etc/passwd':'root:x:0:0:root:/root:/bin/sh\nhmi:x:1000:1000:Infotainment:/home/hmi:/bin/sh\ntelematics:x:1001:1001::/var/lib/tcu:/sbin/nologin','/etc/hostname':'volta-hmi-1042','/etc/volta/README':'Fichiers de configuration Volta :\n  telematics.conf  - accès API cloud\n  secret.txt       - NE PAS EXPOSER'};
+FS['/etc/volta/telematics.conf']='[cloud]\nendpoint = https://api.volta-motors.test/api/v1/\nvehicle_id = 1042\ntoken = VLT-7f3a9c21e04b\n# rappel : le jeton client donne accès à /vehicles/<id>';
+function mopen(){
+  const raw=$('mfile').value;const dbg=$('mdbg'),o=$('mout');
+  if(raw.startsWith('/')){dbg.textContent='[filtre] chemins absolus interdits';o.textContent='403 Forbidden';return}
+  const clean=raw.split('../').join('');
+  const parts=('/media/usb/'+clean).split('/'),st=[];
+  for(const q of parts){if(!q||q==='.')continue;if(q==='..')st.pop();else st.push(q)}
+  const path='/'+st.join('/');
+  dbg.textContent='[debug] après filtre : '+clean+'  →  chemin résolu : '+path;
+  if(path==='/etc/volta/secret.txt'){o.textContent='Bravo, tu es sorti de /media/usb/.\n'+R(O.c8);return}
+  if(FS[path]){o.textContent=FS[path];return}
+  const dirs=Object.keys(FS).filter(k=>k.startsWith(path+'/'));
+  o.textContent=dirs.length?'403 : lecture de dossier impossible (essaie un fichier, ex. README)':'404 : fichier introuvable';
+}
+$('mgo').addEventListener('click',mopen);$('mfile').addEventListener('keydown',e=>{if(e.key==='Enter')mopen()});
+
+/* ---- API ---- */
+const NAMES=['Claire M.','Yanis B.','Sofia L.','Hugo R.','Inès D.','Lucas P.','Manon T.','Nathan G.','Léa F.','Adam K.'];
+function api(){
+  const met=$('amet').value,path=$('apath').value.trim(),tok=$('atok').value.trim(),o=$('aout');
+  const send=(code,obj)=>o.textContent='HTTP/1.1 '+code+'\nContent-Type: application/json\n\n'+JSON.stringify(obj,null,2);
+  if(!tok)return send('401 Unauthorized',{error:'missing bearer token'});
+  if(tok!=='VLT-7f3a9c21e04b')return send('401 Unauthorized',{error:'invalid token'});
+  if(met!=='GET')return send('405 Method Not Allowed',{error:'read-only API'});
+  if(path==='/api/v1/me')return send('200 OK',{user:'atelier-audit',role:'client',vehicle_id:1042});
+  if(/^\/api\/v1\/vehicles\/?$/.test(path))return send('403 Forbidden',{error:'listing reserved to admins'});
+  const m=/^\/api\/v1\/vehicles\/(\d+)(\/location)?$/.exec(path);
+  if(!m)return send('404 Not Found',{error:'unknown endpoint',hint:'/api/v1/me, /api/v1/vehicles/<id>, /api/v1/vehicles/<id>/location'});
+  const id=+m[1];
+  if(id<1000||id>1060)return send('404 Not Found',{error:'vehicle not found'});
+  if(id===1000){const v={id:1000,model:'Volta GT — PROTOTYPE',owner:'Direction générale',status:'confidentiel'};if(m[2]){v.lat=48.8925;v.lon=2.1371;v.note=R(O.c9)}else v.hint='position disponible sur /location';return send('200 OK',v)}
+  const v={id,model:'Volta GT',owner:id===1042?'atelier-audit':NAMES[id%10],registered:'2026-'+String(1+id%12).padStart(2,'0')+'-'+String(1+id%27).padStart(2,'0')};
+  if(m[2]){v.lat=+(48.80+(id%17)/100).toFixed(4);v.lon=+(2.20+(id%13)/100).toFixed(4)}
+  send('200 OK',v);
+}
+$('ago').addEventListener('click',api);
+
+/* ---- boîte noire ---- */
+const E=[['0.0',71,2800,0,'1F5','croisière'],['0.5',74,2900,0,'1F5',''],['1.0',78,3050,0,'1F5',''],['1.4',76,2950,12,'1F5','léger freinage conducteur'],['1.9',75,2900,0,'1F5',''],['2.3',79,3100,0,'1F5','accélération'],['2.8',82,3200,0,'1F5',''],['3.2',84,3300,0,'1F5',''],['3.6',86,3350,0,'1F5',''],['4.0',87,3400,0,'1F5',''],['4.2',87,3400,100,'666','BRAKE_CMD 100 % — pédale de frein relâchée'],['4.4',72,1800,100,'666','ABS actif, perte d\'adhérence'],['4.6',58,1200,100,'666','embardée à droite'],['4.8',44,900,100,'666',''],['5.0',41,0,100,'666','IMPACT glissière']];
+$('edr').innerHTML='<thead><tr><th>t (s)</th><th>Vitesse km/h</th><th>Régime</th><th>Frein %</th><th>ID source</th><th>Événement</th></tr></thead><tbody>'+E.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>0x${r[4]}</td><td>${esc(r[5])}</td></tr>`).join('')+'</tbody>';
+
+cards();dash();show(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
