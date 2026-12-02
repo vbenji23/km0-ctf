@@ -4,6 +4,7 @@ CTF de **hacking automobile** jouable dans le navigateur. Volta Motors (construc
 
 ## Jouer
 Ouvre `index.html` dans un navigateur, ou active GitHub Pages (Settings → Pages → branche `main`, dossier `/`).
+puis enfin site est en ligne sur https://vbenji23.github.io/km0-ctf/
 
 ## Les 10 défis (1550 points)
 | # | Défi | Catégorie | Points |
